@@ -3,6 +3,7 @@ package lorenzomariapiscolla.filmdex.exceptions;
 import lorenzomariapiscolla.filmdex.dto.errors.ErrorDTO;
 import lorenzomariapiscolla.filmdex.dto.errors.ErrorWithListDTO;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -35,6 +36,12 @@ public class ExceptionsHandler {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ErrorDTO handleForbiddenError(ForbiddenException ex) {
         return new ErrorDTO(ex.getMessage(), LocalDateTime.now());
+    }
+
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorDTO handleAuthorizationDeniedError(AuthorizationDeniedException ex) {
+        return new ErrorDTO("Non hai i permessi necessari per accedere a questa risorsa", LocalDateTime.now());
     }
 
     @ExceptionHandler(NotFoundException.class)
