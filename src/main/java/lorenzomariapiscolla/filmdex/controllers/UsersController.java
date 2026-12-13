@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,6 +49,14 @@ public class UsersController {
     ) {
         checkValidation(validationResult);
         return userService.updateMyProviders(currentUser.getId(), body);
+    }
+
+    @PatchMapping("/me/avatar")
+    public UserResponseDTO uploadMyAvatar(
+            @AuthenticationPrincipal User currentUser,
+            @RequestParam("avatar") MultipartFile file
+    ) {
+        return userService.uploadMyAvatar(currentUser.getId(), file);
     }
 
     @PatchMapping("/me/password")

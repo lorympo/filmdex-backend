@@ -1,6 +1,5 @@
 package lorenzomariapiscolla.filmdex.services;
 
-import org.springframework.transaction.annotation.Transactional;
 import lorenzomariapiscolla.filmdex.dto.auth.LoginDTO;
 import lorenzomariapiscolla.filmdex.dto.auth.LoginResponseDTO;
 import lorenzomariapiscolla.filmdex.dto.auth.NewUserDTO;
@@ -11,8 +10,10 @@ import lorenzomariapiscolla.filmdex.exceptions.BadRequestException;
 import lorenzomariapiscolla.filmdex.exceptions.UnauthorizedException;
 import lorenzomariapiscolla.filmdex.repositories.UsersRepository;
 import lorenzomariapiscolla.filmdex.security.JWTTools;
+import lorenzomariapiscolla.filmdex.tools.MailgunSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -26,13 +27,15 @@ public class AuthService {
     private final JWTTools jwtTools;
     private final UserListService userListService;
     private final UserService userService;
+    private final MailgunSender mailgunSender;
 
-    public AuthService(UsersRepository usersRepository, PasswordEncoder passwordEncoder, JWTTools jwtTools, UserListService userListService, UserService userService) {
+    public AuthService(UsersRepository usersRepository, PasswordEncoder passwordEncoder, JWTTools jwtTools, UserListService userListService, UserService userService, MailgunSender mailgunSender) {
         this.usersRepository = usersRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTools = jwtTools;
         this.userListService = userListService;
         this.userService = userService;
+        this.mailgunSender = mailgunSender;
     }
 
     public LoginResponseDTO checkCredentialsAndGenerateToken(LoginDTO body) {
@@ -78,6 +81,7 @@ public class AuthService {
 
         User savedUser = usersRepository.save(newUser);
         userListService.createDefaultWatchlist(savedUser);
+        mailgunSender.sendRegistrationEmail(savedUser);
         return userService.toResponseDTO(savedUser);
     }
 }

@@ -1,6 +1,5 @@
 package lorenzomariapiscolla.filmdex.services;
 
-import org.springframework.transaction.annotation.Transactional;
 import lorenzomariapiscolla.filmdex.dto.users.*;
 import lorenzomariapiscolla.filmdex.entities.StreamingProvider;
 import lorenzomariapiscolla.filmdex.entities.User;
@@ -11,12 +10,16 @@ import lorenzomariapiscolla.filmdex.repositories.EditorialCollectionsRepository;
 import lorenzomariapiscolla.filmdex.repositories.UserListsRepository;
 import lorenzomariapiscolla.filmdex.repositories.UsersRepository;
 import lorenzomariapiscolla.filmdex.repositories.WatchProgressRepository;
+import lorenzomariapiscolla.filmdex.tools.CloudinaryUploader;
+import lorenzomariapiscolla.filmdex.tools.MailgunSender;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Set;
@@ -33,14 +36,18 @@ public class UserService {
     private final UserListsRepository userListsRepository;
     private final EditorialCollectionsRepository editorialCollectionsRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CloudinaryUploader cloudinaryUploader;
+    private final MailgunSender mailgunSender;
 
-    public UserService(UsersRepository usersRepository, StreamingProviderService streamingProviderService, WatchProgressRepository watchProgressRepository, UserListsRepository userListsRepository, EditorialCollectionsRepository editorialCollectionsRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UsersRepository usersRepository, StreamingProviderService streamingProviderService, WatchProgressRepository watchProgressRepository, UserListsRepository userListsRepository, EditorialCollectionsRepository editorialCollectionsRepository, PasswordEncoder passwordEncoder, CloudinaryUploader cloudinaryUploader, MailgunSender mailgunSender) {
         this.usersRepository = usersRepository;
         this.streamingProviderService = streamingProviderService;
         this.watchProgressRepository = watchProgressRepository;
         this.userListsRepository = userListsRepository;
         this.editorialCollectionsRepository = editorialCollectionsRepository;
         this.passwordEncoder = passwordEncoder;
+        this.cloudinaryUploader = cloudinaryUploader;
+        this.mailgunSender = mailgunSender;
     }
 
     public User findById(UUID id) {
@@ -75,6 +82,13 @@ public class UserService {
         return toResponseDTO(usersRepository.save(user));
     }
 
+    public UserResponseDTO uploadMyAvatar(UUID userId, MultipartFile file) {
+        User user = findByIdWithProvidersOrThrow(userId);
+        String avatarUrl = cloudinaryUploader.uploadAvatar(file);
+        user.setAvatarUrl(avatarUrl);
+        return toResponseDTO(usersRepository.save(user));
+    }
+
     public UserResponseDTO changeMyPassword(UUID userId, ChangePasswordDTO body) {
         User user = findByIdWithProvidersOrThrow(userId);
         if (!passwordEncoder.matches(body.currentPassword(), user.getPassword())) {
@@ -84,7 +98,9 @@ public class UserService {
             throw new BadRequestException("La nuova password deve essere diversa da quella attuale");
         }
         user.setPassword(passwordEncoder.encode(body.newPassword()));
-        return toResponseDTO(usersRepository.save(user));
+        User savedUser = usersRepository.save(user);
+        mailgunSender.sendPasswordChangedEmail(savedUser);
+        return toResponseDTO(savedUser);
     }
 
     // @Transactional mantiene aperta la sessione Hibernate durante page.map per leggere subscribedProviders (LAZY)
