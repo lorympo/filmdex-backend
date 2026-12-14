@@ -21,6 +21,11 @@ public class StreamingProviderService {
         this.streamingProvidersRepository = streamingProvidersRepository;
     }
 
+    public StreamingProvider findOrCreate(Integer tmdbProviderId, String name, String logoUrl) {
+        return streamingProvidersRepository.findByTmdbProviderId(tmdbProviderId)
+                .orElseGet(() -> streamingProvidersRepository.save(new StreamingProvider(tmdbProviderId, name, logoUrl)));
+    }
+
     public Set<StreamingProvider> findByIds(List<UUID> ids) {
         if (ids.isEmpty()) {
             return Set.of();
