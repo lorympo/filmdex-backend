@@ -4,45 +4,45 @@ import lorenzomariapiscolla.filmdex.dto.external.OmdbRatingsData;
 import lorenzomariapiscolla.filmdex.dto.external.TmdbGenreData;
 import lorenzomariapiscolla.filmdex.dto.external.TmdbMovieData;
 import lorenzomariapiscolla.filmdex.dto.external.TmdbProviderItemData;
-import lorenzomariapiscolla.filmdex.dto.movies.GenreResponseDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.ImportMovieResultDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.MovieAvailabilityResponseDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.MovieDetailResponseDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.MovieSummaryResponseDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.TmdbSearchItemResponseDTO;
-import lorenzomariapiscolla.filmdex.dto.movies.TmdbSearchPageResponseDTO;
-import lorenzomariapiscolla.filmdex.entities.Genre;
-import lorenzomariapiscolla.filmdex.entities.Movie;
-import lorenzomariapiscolla.filmdex.entities.MovieAvailability;
-import lorenzomariapiscolla.filmdex.entities.StreamingProvider;
+import lorenzomariapiscolla.filmdex.dto.movies.*;
+import lorenzomariapiscolla.filmdex.entities.*;
 import lorenzomariapiscolla.filmdex.exceptions.BadRequestException;
 import lorenzomariapiscolla.filmdex.exceptions.NotFoundException;
-import lorenzomariapiscolla.filmdex.repositories.MovieAvailabilitiesRepository;
-import lorenzomariapiscolla.filmdex.repositories.MoviesRepository;
+import lorenzomariapiscolla.filmdex.repositories.*;
 import lorenzomariapiscolla.filmdex.tools.OmdbClient;
 import lorenzomariapiscolla.filmdex.tools.TmdbClient;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class MovieService {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("criticScore", "imdbRating", "metascore", "releaseDate", "title");
+
     private final MoviesRepository moviesRepository;
     private final MovieAvailabilitiesRepository movieAvailabilitiesRepository;
+    private final UsersRepository usersRepository;
+    private final WatchProgressRepository watchProgressRepository;
+    private final FilmListsRepository filmListsRepository;
     private final GenreService genreService;
     private final StreamingProviderService streamingProviderService;
     private final TmdbClient tmdbClient;
     private final OmdbClient omdbClient;
 
-    public MovieService(MoviesRepository moviesRepository, MovieAvailabilitiesRepository movieAvailabilitiesRepository, GenreService genreService, StreamingProviderService streamingProviderService, TmdbClient tmdbClient, OmdbClient omdbClient) {
+    public MovieService(MoviesRepository moviesRepository, MovieAvailabilitiesRepository movieAvailabilitiesRepository, UsersRepository usersRepository, WatchProgressRepository watchProgressRepository, FilmListsRepository filmListsRepository, GenreService genreService, StreamingProviderService streamingProviderService, TmdbClient tmdbClient, OmdbClient omdbClient) {
         this.moviesRepository = moviesRepository;
         this.movieAvailabilitiesRepository = movieAvailabilitiesRepository;
+        this.usersRepository = usersRepository;
+        this.watchProgressRepository = watchProgressRepository;
+        this.filmListsRepository = filmListsRepository;
         this.genreService = genreService;
         this.streamingProviderService = streamingProviderService;
         this.tmdbClient = tmdbClient;
@@ -59,6 +59,117 @@ public class MovieService {
         Movie movie = moviesRepository.findByIdWithGenres(id)
                 .orElseThrow(() -> new NotFoundException(id));
         return toDetailResponseDTO(movie);
+    }
+
+    @Transactional
+    public Page<MovieSummaryResponseDTO> discoverMovies(
+            User currentUser,
+            String keyword,
+            UUID genreId,
+            UUID providerId,
+            Boolean onlyMyProviders,
+            AvailabilityType availabilityType,
+            String country,
+            Integer minMetascore,
+            Double minImdb,
+            Integer yearFrom,
+            Integer yearTo,
+            int page,
+            int size,
+            String sortBy,
+            String direction
+    ) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+
+        if (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction)) {
+            throw new BadRequestException("Parametro direction non valido: usa 'asc' oppure 'desc'");
+        }
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new BadRequestException("Parametro sortBy non valido");
+        }
+        if ((yearFrom != null && (yearFrom < 1880 || yearFrom > 2100))
+                || (yearTo != null && (yearTo < 1880 || yearTo > 2100))
+                || (yearFrom != null && yearTo != null && yearFrom > yearTo)) {
+            throw new BadRequestException("Intervallo anni non valido (usa valori tra 1880 e 2100 con yearFrom <= yearTo)");
+        }
+
+        Sort sort = "asc".equalsIgnoreCase(direction) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+
+        boolean useOnlyMyProviders = Boolean.TRUE.equals(onlyMyProviders);
+        Set<UUID> targetProviderIds = Set.of();
+
+        if (useOnlyMyProviders) {
+            User user = usersRepository.findByIdWithProviders(currentUser.getId())
+                    .orElseThrow(() -> new NotFoundException(currentUser.getId()));
+            Set<UUID> myProviderIds = new HashSet<>();
+            for (StreamingProvider provider : user.getSubscribedProviders()) {
+                myProviderIds.add(provider.getId());
+            }
+
+            if (providerId != null) {
+                if (!myProviderIds.contains(providerId)) {
+                    return Page.empty(pageable);
+                }
+                targetProviderIds = Set.of(providerId);
+            } else {
+                if (myProviderIds.isEmpty()) {
+                    return Page.empty(pageable);
+                }
+                targetProviderIds = myProviderIds;
+            }
+        } else if (providerId != null) {
+            targetProviderIds = Set.of(providerId);
+        }
+
+        String keywordPattern = (keyword != null && !keyword.isBlank())
+                ? "%" + keyword.trim().toLowerCase() + "%"
+                : "";
+        boolean filterGenre = genreId != null;
+        UUID safeGenreId = filterGenre ? genreId : new UUID(0L, 0L);
+
+        boolean filterMinMetascore = minMetascore != null;
+        int safeMinMetascore = filterMinMetascore ? minMetascore : 0;
+
+        boolean filterMinImdb = minImdb != null;
+        double safeMinImdb = filterMinImdb ? minImdb : 0.0;
+
+        boolean filterDateFrom = yearFrom != null;
+        LocalDate safeDateFrom = filterDateFrom ? LocalDate.of(yearFrom, 1, 1) : LocalDate.of(1800, 1, 1);
+
+        boolean filterDateTo = yearTo != null;
+        LocalDate safeDateTo = filterDateTo ? LocalDate.of(yearTo, 12, 31) : LocalDate.of(2999, 12, 31);
+
+        boolean filterProvider = providerId != null || useOnlyMyProviders;
+        boolean filterType = availabilityType != null;
+        boolean filterAvailability = filterProvider || filterType || (country != null && !country.isBlank());
+        String safeCountry = (country != null && !country.isBlank())
+                ? country.trim().toUpperCase()
+                : currentUser.getPreferredCountry();
+        Set<UUID> safeProviderIds = filterProvider ? targetProviderIds : Set.of(new UUID(0L, 0L));
+        AvailabilityType safeAvailabilityType = filterType ? availabilityType : AvailabilityType.FLATRATE;
+
+        return moviesRepository.discoverMovies(
+                keywordPattern,
+                filterGenre,
+                safeGenreId,
+                filterMinMetascore,
+                safeMinMetascore,
+                filterMinImdb,
+                safeMinImdb,
+                filterDateFrom,
+                safeDateFrom,
+                filterDateTo,
+                safeDateTo,
+                filterAvailability,
+                safeCountry,
+                filterProvider,
+                safeProviderIds,
+                filterType,
+                safeAvailabilityType,
+                pageable
+        ).map(this::toSummaryResponseDTO);
     }
 
     public TmdbSearchPageResponseDTO searchOnTmdb(String query, int page) {
@@ -142,6 +253,23 @@ public class MovieService {
         saveAvailabilities(saved, tmdbData.availabilities());
 
         return toDetailResponseDTO(saved);
+    }
+
+    @Transactional
+    public void findByIdAndDelete(UUID movieId) {
+        Movie movie = moviesRepository.findByIdWithGenres(movieId)
+                .orElseThrow(() -> new NotFoundException(movieId));
+
+        movieAvailabilitiesRepository.deleteAll(movieAvailabilitiesRepository.findAllByMovieId(movieId));
+        watchProgressRepository.deleteAll(watchProgressRepository.findAllByMovieId(movieId));
+
+        List<FilmList> listsContainingMovie = filmListsRepository.findAllContainingMovie(movieId);
+        for (FilmList list : listsContainingMovie) {
+            list.getMovies().removeIf(m -> m.getId().equals(movieId));
+        }
+
+        movie.getGenres().clear();
+        moviesRepository.delete(movie);
     }
 
     private Movie importNewMovie(Long tmdbId) {
