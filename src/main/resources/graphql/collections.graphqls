@@ -1,0 +1,22 @@
+type EditorialCollection {
+    id: ID!
+    title: String!
+    description: String!
+    coverImageUrl: String
+    themeCategory: String!
+    featured: Boolean!
+    curatorName: String!
+    movies: [Movie]
+}
+
+type WatchProgressItem {
+    id: ID!
+    status: WatchStatus!
+    updatedAt: String!
+    movie: Movie!
+}
+
+extend type Query {
+    editorialCollections(page: Int = 0, size: Int = 10): [EditorialCollection]
+    myWatchProgress: [WatchProgressItem]
+}

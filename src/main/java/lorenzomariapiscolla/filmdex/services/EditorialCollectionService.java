@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -186,6 +187,22 @@ public class EditorialCollectionService {
 
         collection.getMovies().clear();
         editorialCollectionsRepository.delete(collection);
+    }
+
+    @Transactional
+    public List<EditorialCollection> findAllEntities(int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("createdAt").descending());
+        return editorialCollectionsRepository
+                .findFilteredCollections(false, "", false, false, pageable)
+                .getContent();
+    }
+
+    public List<Movie> getMoviesByCollectionId(UUID collectionId) {
+        EditorialCollection collection = editorialCollectionsRepository.findByIdWithMovies(collectionId)
+                .orElseThrow(() -> new NotFoundException(collectionId));
+        return new ArrayList<>(collection.getMovies());
     }
 
     private void verifyCuratorOrAdmin(EditorialCollection collection, User currentUser) {

@@ -1,0 +1,54 @@
+enum AvailabilityType {
+    FLATRATE
+    RENT
+    BUY
+}
+
+enum WatchStatus {
+    PLAN_TO_WATCH
+    COMPLETED
+}
+
+type Genre {
+    id: ID!
+    name: String!
+}
+
+type Availability {
+    id: ID!
+    providerName: String!
+    logoUrl: String
+    countryCode: String!
+    availabilityType: AvailabilityType!
+    providerLink: String
+}
+
+type Movie {
+    id: ID!
+    tmdbId: ID!
+    title: String!
+    overview: String
+    releaseDate: String
+    runtimeMinutes: Int
+    director: String
+    posterUrl: String
+    trailerUrl: String
+    imdbRating: Float
+    metascore: Int
+    criticScore: Float
+    genres: [Genre]
+    availabilities: [Availability]
+}
+
+type MoviePage {
+    content: [Movie]
+    number: Int
+    size: Int
+    totalElements: Int
+    totalPages: Int
+}
+
+type Query {
+    movieById(id: ID!): Movie
+    movies(page: Int = 0, size: Int = 10, sortBy: String = "criticScore"): MoviePage
+}

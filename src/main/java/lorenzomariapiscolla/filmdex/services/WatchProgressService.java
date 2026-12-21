@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -89,6 +90,10 @@ public class WatchProgressService {
         WatchProgress progress = watchProgressRepository.findByUserIdAndMovieId(userId, movieId)
                 .orElseThrow(() -> new NotFoundException("Progresso non trovato per il film con id " + movieId));
         watchProgressRepository.delete(progress);
+    }
+
+    public List<WatchProgress> findAllEntitiesByUserId(UUID userId) {
+        return watchProgressRepository.findAllByUserIdWithMovieOrderByUpdatedAtDesc(userId);
     }
 
     private WatchProgressResponseDTO toResponseDTO(WatchProgress progress) {

@@ -272,6 +272,29 @@ public class MovieService {
         moviesRepository.delete(movie);
     }
 
+    public Page<Movie> findAllEntities(int page, int size, String sortBy) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new BadRequestException("Parametro sortBy non valido");
+        }
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(sortBy).descending());
+        return moviesRepository.findAll(pageable);
+    }
+
+    public List<Genre> getGenresByMovieId(UUID movieId) {
+        Movie movie = moviesRepository.findByIdWithGenres(movieId)
+                .orElseThrow(() -> new NotFoundException(movieId));
+        return new ArrayList<>(movie.getGenres());
+    }
+
+    @Transactional
+    public List<MovieAvailabilityResponseDTO> getAvailabilitiesByMovieId(UUID movieId) {
+        return movieAvailabilitiesRepository.findByMovieIdWithProvider(movieId).stream()
+                .map(this::toAvailabilityResponseDTO)
+                .toList();
+    }
+
     private Movie importNewMovie(Long tmdbId) {
         TmdbMovieData tmdbData = tmdbClient.getMovieDetails(tmdbId);
         OmdbRatingsData omdbData = omdbClient.getRatingsByImdbId(tmdbData.imdbId());

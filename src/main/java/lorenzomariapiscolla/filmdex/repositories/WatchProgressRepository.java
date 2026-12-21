@@ -26,6 +26,9 @@ public interface WatchProgressRepository extends JpaRepository<WatchProgress, UU
 
     Page<WatchProgress> findByUserIdAndStatus(UUID userId, WatchStatus status, Pageable pageable);
 
+    @Query("SELECT wp FROM WatchProgress wp JOIN FETCH wp.movie WHERE wp.user.id = :userId ORDER BY wp.updatedAt DESC")
+    List<WatchProgress> findAllByUserIdWithMovieOrderByUpdatedAtDesc(@Param("userId") UUID userId);
+
     long countByUserIdAndStatus(UUID userId, WatchStatus status);
 
     @Query("SELECT SUM(m.runtimeMinutes) FROM WatchProgress wp JOIN wp.movie m WHERE wp.user.id = :userId AND wp.status = :status")
