@@ -40,7 +40,6 @@ public class AuthService {
 
     public LoginResponseDTO checkCredentialsAndGenerateToken(LoginDTO body) {
         String normalizedEmail = body.email().trim().toLowerCase();
-        // 401 diretto sia su email inesistente sia su password errata (evita di esporre se l'email esiste)
         User user = usersRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new UnauthorizedException("Credenziali non valide"));
 

@@ -66,12 +66,7 @@ public class EditorialCollectionsController {
             @RequestBody @Validated NewEditorialCollectionDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return editorialCollectionService.create(currentUser, body);
     }
 
@@ -83,12 +78,7 @@ public class EditorialCollectionsController {
             @RequestBody @Validated UpdateEditorialCollectionDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return editorialCollectionService.findByIdAndUpdate(collectionId, currentUser, body);
     }
 
@@ -141,5 +131,14 @@ public class EditorialCollectionsController {
             @AuthenticationPrincipal User currentUser
     ) {
         editorialCollectionService.findByIdAndDelete(collectionId, currentUser);
+    }
+
+    private void checkValidation(BindingResult validationResult) {
+        if (validationResult.hasErrors()) {
+            List<String> errorsList = validationResult.getFieldErrors().stream()
+                    .map(fieldError -> fieldError.getDefaultMessage())
+                    .toList();
+            throw new ValidationException(errorsList);
+        }
     }
 }

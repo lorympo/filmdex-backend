@@ -27,7 +27,6 @@ public class JWTTools {
                 .compact();
     }
 
-    // Nessun try-catch interno: eventuali eccezioni di firma o scadenza risalgono a JWTAuthFilter
     public void verifyToken(String accessToken) {
         Jwts.parser()
                 .verifyWith(Keys.hmacShaKeyFor(secret.getBytes()))

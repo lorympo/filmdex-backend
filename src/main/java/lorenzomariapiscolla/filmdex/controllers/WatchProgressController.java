@@ -45,12 +45,7 @@ public class WatchProgressController {
             @RequestBody @Validated UpdateWatchProgressDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return watchProgressService.upsertProgress(currentUser, movieId, body);
     }
 
@@ -61,12 +56,7 @@ public class WatchProgressController {
             @RequestBody @Validated UpdateWatchProgressDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return watchProgressService.upsertProgressByTmdbId(currentUser, tmdbId, body);
     }
 
@@ -77,5 +67,14 @@ public class WatchProgressController {
             @PathVariable UUID movieId
     ) {
         watchProgressService.deleteProgress(currentUser.getId(), movieId);
+    }
+
+    private void checkValidation(BindingResult validationResult) {
+        if (validationResult.hasErrors()) {
+            List<String> errorsList = validationResult.getFieldErrors().stream()
+                    .map(fieldError -> fieldError.getDefaultMessage())
+                    .toList();
+            throw new ValidationException(errorsList);
+        }
     }
 }

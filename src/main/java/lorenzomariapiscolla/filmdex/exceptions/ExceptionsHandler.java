@@ -56,7 +56,7 @@ public class ExceptionsHandler {
         return new ErrorDTO(ex.getMessage(), LocalDateTime.now());
     }
 
-    // Fallback generico: logga lo stack trace solo lato server senza esporre dettagli interni al client
+    // Stack trace solo in console, al client torna un messaggio generico
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorDTO handleServerSideError(Exception ex) {

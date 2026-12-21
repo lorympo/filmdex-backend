@@ -37,7 +37,7 @@ public class MailgunSender {
     }
 
     private void sendEmail(String to, String subject, String text) {
-        // try-catch non bloccante cosi eventuali limiti sandbox Mailgun non fanno fallire registrazione o cambio password
+        // Non blocca registrazione o cambio password se la sandbox Mailgun fallisce
         try {
             HttpResponse<JsonNode> response = Unirest.post("https://api.mailgun.net/v3/" + domain + "/messages")
                     .basicAuth("api", apiKey)

@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "editorial_collections")
 @DiscriminatorValue("editorial_collection")
-public class EditorialCollection extends FilmList{
+public class EditorialCollection extends FilmList {
     @Column(nullable = false, length = 2000)
     private String description;
 

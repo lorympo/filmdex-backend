@@ -103,7 +103,6 @@ public class UserService {
         return toResponseDTO(savedUser);
     }
 
-    // @Transactional mantiene aperta la sessione Hibernate durante page.map per leggere subscribedProviders (LAZY)
     @Transactional
     public Page<UserResponseDTO> findAll(int page, int size, String sortBy, String direction) {
         int safePage = Math.max(page, 0);
@@ -112,7 +111,7 @@ public class UserService {
         if (!"asc".equalsIgnoreCase(direction) && !"desc".equalsIgnoreCase(direction)) {
             throw new BadRequestException("Parametro direction non valido: usa 'asc' oppure 'desc'");
         }
-        if (!ALLOWED_SORT_FIELDS.contains(sortBy)) {
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
             throw new BadRequestException("Parametro sortBy non valido");
         }
 
@@ -135,7 +134,6 @@ public class UserService {
         return toResponseDTO(usersRepository.save(user));
     }
 
-    // Pulizia esplicita delle dipendenze prima dell'eliminazione (nessun CascadeType.REMOVE sulle entità)
     @Transactional
     public void findByIdAndDelete(UUID userId, UUID currentAdminId) {
         User user = findByIdWithProvidersOrThrow(userId);

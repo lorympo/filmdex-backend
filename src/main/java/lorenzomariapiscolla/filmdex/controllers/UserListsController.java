@@ -46,12 +46,7 @@ public class UserListsController {
             @RequestBody @Validated NewUserListDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return userListService.createList(currentUser, body);
     }
 
@@ -62,12 +57,7 @@ public class UserListsController {
             @RequestBody @Validated UpdateUserListDTO body,
             BindingResult validationResult
     ) {
-        if (validationResult.hasErrors()) {
-            List<String> errors = validationResult.getFieldErrors().stream()
-                    .map(err -> err.getDefaultMessage())
-                    .toList();
-            throw new ValidationException(errors);
-        }
+        checkValidation(validationResult);
         return userListService.findByIdAndUpdate(listId, currentUser, body);
     }
 
@@ -106,5 +96,14 @@ public class UserListsController {
             @AuthenticationPrincipal User currentUser
     ) {
         userListService.findByIdAndDelete(listId, currentUser);
+    }
+
+    private void checkValidation(BindingResult validationResult) {
+        if (validationResult.hasErrors()) {
+            List<String> errorsList = validationResult.getFieldErrors().stream()
+                    .map(fieldError -> fieldError.getDefaultMessage())
+                    .toList();
+            throw new ValidationException(errorsList);
+        }
     }
 }

@@ -29,7 +29,7 @@ public class SecurityConfig {
         httpSecurity.csrf(csrf -> csrf.disable());
         httpSecurity.httpBasic(httpBasic -> httpBasic.disable());
         httpSecurity.sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-        // L'autenticazione JWT è gestita da JWTAuthFilter e i ruoli da @PreAuthorize sui Controller
+        // Autenticazione gestita da JWTAuthFilter e ruoli da @PreAuthorize
         httpSecurity.authorizeHttpRequests(req -> req.requestMatchers("/**").permitAll());
         httpSecurity.cors(Customizer.withDefaults());
         return httpSecurity.build();

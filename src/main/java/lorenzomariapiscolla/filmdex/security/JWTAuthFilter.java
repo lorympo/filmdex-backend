@@ -7,8 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lorenzomariapiscolla.filmdex.entities.User;
 import lorenzomariapiscolla.filmdex.exceptions.UnauthorizedException;
 import lorenzomariapiscolla.filmdex.services.UserService;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -31,7 +31,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        // Il filtro gira prima di Spring MVC (fuori da @RestControllerAdvice): gestiamo il 401 qui
+        // Il filtro gira prima di Spring MVC, quindi il 401 viene gestito qui
         try {
             String authHeader = request.getHeader("Authorization");
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {

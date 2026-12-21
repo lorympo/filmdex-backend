@@ -32,7 +32,7 @@ public class CloudinaryUploader {
     }
 
     private String uploadAndTransform(MultipartFile file, String transformation) {
-        // Validazione prima del try-catch cosi un file non valido risponde 400 e non 502
+        // Validazione prima del try-catch così un file non valido risponde 400 e non 502
         validateFile(file);
 
         Map<?, ?> uploadResult;

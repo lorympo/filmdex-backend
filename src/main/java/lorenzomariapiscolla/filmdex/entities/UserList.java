@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "user_lists")
 @DiscriminatorValue("user_list")
-public class UserList extends FilmList{
+public class UserList extends FilmList {
 
     @Column(nullable = false)
     private boolean defaultWatchlist;
